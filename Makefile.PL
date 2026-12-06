@@ -3,10 +3,29 @@ use strict;
 use warnings;
 use ExtUtils::MakeMaker;
 use ExtUtils::CppGuess;
-use Alien::SentencePiece;
 
-my $cflags   = Alien::SentencePiece->cflags // '';
-my $libs     = Alien::SentencePiece->libs   // '-lsentencepiece';
+sub _probe_sentencepiece {
+    my $use_sys = $ENV{PDL_USE_SYSTEM_LIBS};
+    if (system('pkg-config', '--exists', 'sentencepiece') == 0) {
+        my $cf = `pkg-config --cflags sentencepiece`;
+        my $lb = `pkg-config --libs sentencepiece`;
+        chomp($cf, $lb);
+        return ($cf, $lb, 1) if $? == 0 && length($lb);
+    }
+    if ($use_sys || -f '/usr/include/sentencepiece_processor.h') {
+        for my $inc ('/usr/include', '/usr/local/include') {
+            return ('-I' . $inc, '-lsentencepiece', 1) if -f $inc . '/sentencepiece_processor.h';
+        }
+        die 'PDL_USE_SYSTEM_LIBS set but system SentencePiece header (sentencepiece_processor.h) not found; install libsentencepiece-dev' if $use_sys;
+    }
+    if (eval { require Alien::SentencePiece; 1 }) {
+        return (Alien::SentencePiece->cflags // '', Alien::SentencePiece->libs // '-lsentencepiece', 0);
+    }
+    warn "NA: SentencePiece C++ library not found via pkg-config, system headers, or Alien::SentencePiece. Install libsentencepiece-dev (Debian/Ubuntu) or Alien::SentencePiece from CPAN.\n";
+    exit 0;
+}
+
+my ($cflags, $libs, $using_system) = _probe_sentencepiece();
 my $guess    = ExtUtils::CppGuess->new();
 my %cpp_opts = $guess->makemaker_options();
 $cpp_opts{CCFLAGS} = ($cpp_opts{CCFLAGS} // '') . ' -std=c++17';
@@ -19,7 +38,7 @@ WriteMakefile(
     LICENSE            => 'perl_5',
     MIN_PERL_VERSION   => '5.010',
     CONFIGURE_REQUIRES => {
-        'Alien::SentencePiece' => '0.011',
+        ($using_system ? () : ('Alien::SentencePiece' => '0.011')),
         'ExtUtils::MakeMaker'  => '0',
         'ExtUtils::CppGuess'   => '0.26',
     },
