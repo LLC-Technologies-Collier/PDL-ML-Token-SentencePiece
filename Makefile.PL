@@ -5,18 +5,16 @@ use ExtUtils::MakeMaker;
 use ExtUtils::CppGuess;
 
 sub _probe_sentencepiece {
-    my $use_sys = $ENV{PDL_USE_SYSTEM_LIBS};
     if (system('pkg-config', '--exists', 'sentencepiece') == 0) {
         my $cf = `pkg-config --cflags sentencepiece`;
         my $lb = `pkg-config --libs sentencepiece`;
         chomp($cf, $lb);
         return ($cf, $lb, 1) if $? == 0 && length($lb);
     }
-    if ($use_sys || -f '/usr/include/sentencepiece_processor.h') {
+    if (-f '/usr/include/sentencepiece_processor.h') {
         for my $inc ('/usr/include', '/usr/local/include') {
             return ('-I' . $inc, '-lsentencepiece', 1) if -f $inc . '/sentencepiece_processor.h';
         }
-        die 'PDL_USE_SYSTEM_LIBS set but system SentencePiece header (sentencepiece_processor.h) not found; install libsentencepiece-dev' if $use_sys;
     }
     if (eval { require Alien::SentencePiece; 1 }) {
         return (Alien::SentencePiece->cflags // '', Alien::SentencePiece->libs // '-lsentencepiece', 0);
@@ -42,7 +40,7 @@ WriteMakefile(
     LICENSE            => 'perl_5',
     MIN_PERL_VERSION   => '5.010',
     CONFIGURE_REQUIRES => {
-        ($ENV{PDL_USE_SYSTEM_LIBS} ? () : ('Alien::SentencePiece' => '0.011')),
+        'Alien::SentencePiece' => '0.011',
         'ExtUtils::MakeMaker'  => '0',
         'ExtUtils::CppGuess'   => '0.26',
     },
