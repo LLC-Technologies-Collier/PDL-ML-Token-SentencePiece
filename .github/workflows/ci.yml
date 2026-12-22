@@ -67,7 +67,7 @@ jobs:
               export DEBIAN_FRONTEND=noninteractive
               apt-get update
               apt-get install -y --no-install-recommends build-essential pkg-config perl pdl libcrypt-dev libsentencepiece-dev libabsl-dev libextutils-cppguess-perl
-              PDL_USE_SYSTEM_LIBS=1 perl Makefile.PL
+              perl Makefile.PL
               make
               make test
             '
@@ -94,7 +94,7 @@ jobs:
               export DEBIAN_FRONTEND=noninteractive
               apt-get update
               apt-get install -y --no-install-recommends build-essential pkg-config perl pdl libcrypt-dev libsentencepiece-dev libabsl-dev libextutils-cppguess-perl
-              PDL_USE_SYSTEM_LIBS=1 perl Makefile.PL
+              perl Makefile.PL
               make
               make test
             '
