@@ -65,23 +65,41 @@ piece_size(self)
   OUTPUT:
     RETVAL
 
-AV *
+SV *
 _encode_as_ids(self, text)
     SV *self
     const char *text
   CODE:
     SentencePieceProcessor *proc = sv_to_proc(aTHX_ self);
-    std::vector<int> ids;
-    auto status = proc->Encode(text, &ids);
-    if (!status.ok()) {
-        croak("SentencePiece::Encode failed: %s", status.ToString().c_str());
-    }
     AV *av = newAV();
-    av_extend(av, ids.size());
-    for (int id : ids) {
-        av_push(av, newSViv(id));
+    char errbuf[512];
+    int failed = 0;
+    {
+        try {
+            std::vector<int> ids;
+            auto status = proc->Encode(text, &ids);
+            if (!status.ok()) {
+                snprintf(errbuf, sizeof(errbuf), "SentencePiece::Encode failed: %s", status.ToString().c_str());
+                failed = 1;
+            } else {
+                av_extend(av, ids.size());
+                for (int id : ids) {
+                    av_push(av, newSViv(id));
+                }
+            }
+        } catch (const std::exception &e) {
+            snprintf(errbuf, sizeof(errbuf), "SentencePiece::Encode exception: %s", e.what());
+            failed = 1;
+        } catch (...) {
+            snprintf(errbuf, sizeof(errbuf), "SentencePiece::Encode unknown C++ exception");
+            failed = 1;
+        }
     }
-    RETVAL = av;
+    if (failed) {
+        SvREFCNT_dec((SV *)av);
+        croak("%s", errbuf);
+    }
+    RETVAL = newRV_noinc((SV *)av);
   OUTPUT:
     RETVAL
 
@@ -91,18 +109,38 @@ _decode_ids(self, ids_av)
     AV *ids_av
   CODE:
     SentencePieceProcessor *proc = sv_to_proc(aTHX_ self);
-    std::vector<int> ids;
-    SSize_t len = av_len(ids_av) + 1;
-    ids.reserve(len);
-    for (SSize_t i = 0; i < len; i++) {
-        SV **elem = av_fetch(ids_av, i, 0);
-        ids.push_back(elem ? (int)SvIV(*elem) : 0);
+    SV *res_sv = NULL;
+    char errbuf[512];
+    int failed = 0;
+    {
+        try {
+            std::vector<int> ids;
+            SSize_t len = av_len(ids_av) + 1;
+            ids.reserve(len > 0 ? len : 0);
+            for (SSize_t i = 0; i < len; i++) {
+                SV **elem = av_fetch(ids_av, i, 0);
+                ids.push_back(elem ? (int)SvIV(*elem) : 0);
+            }
+            std::string out;
+            auto status = proc->Decode(ids, &out);
+            if (!status.ok()) {
+                snprintf(errbuf, sizeof(errbuf), "SentencePiece::Decode failed: %s", status.ToString().c_str());
+                failed = 1;
+            } else {
+                res_sv = newSVpvn(out.data(), out.size());
+                SvUTF8_on(res_sv);
+            }
+        } catch (const std::exception &e) {
+            snprintf(errbuf, sizeof(errbuf), "SentencePiece::Decode exception: %s", e.what());
+            failed = 1;
+        } catch (...) {
+            snprintf(errbuf, sizeof(errbuf), "SentencePiece::Decode unknown C++ exception");
+            failed = 1;
+        }
     }
-    std::string out;
-    auto status = proc->Decode(ids, &out);
-    if (!status.ok()) {
-        croak("SentencePiece::Decode failed: %s", status.ToString().c_str());
+    if (failed) {
+        croak("%s", errbuf);
     }
-    RETVAL = newSVpvn(out.data(), out.size());
+    RETVAL = res_sv;
   OUTPUT:
     RETVAL
