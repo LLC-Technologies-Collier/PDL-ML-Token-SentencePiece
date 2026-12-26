@@ -66,19 +66,19 @@ PDL::ML::Token::SentencePiece - SentencePiece C++17/XS tokenizer bindings for PD
     use PDL::ML::Token::SentencePiece;
 
     my $sp  = PDL::ML::Token::SentencePiece->new(model => 'tokenizer.model');
-    my $ids = $sp->encode('Hello, world!');  # PDL long ndarray
+    my $ids = $sp->encode('Hello, world!');  # PDL indx ndarray
     my $txt = $sp->decode($ids);
 
 =head1 DESCRIPTION
 
 C<PDL::ML::Token::SentencePiece> provides C++17/XS bindings to Google's
-C<libsentencepiece> library, encoding text directly into L<PDL> C<long>
+C<libsentencepiece> library, encoding text directly into L<PDL> C<indx>
 token-ID ndarrays and decoding token ndarrays back to text.
 
 =head1 TUTORIAL
 
 This tutorial shows how to load a trained SentencePiece C<.model> file, inspect
-its vocabulary size, encode text into a 1-D C<long> L<PDL> token-ID ndarray,
+its vocabulary size, encode text into a 1-D C<indx> L<PDL> token-ID ndarray,
 and decode token IDs back into text.
 
     use strict;
@@ -92,7 +92,7 @@ and decode token IDs back into text.
 
     printf "Loaded SentencePiece vocabulary (%d pieces)\n", $sp->piece_size;
 
-    # 2. Encode text into a 1-D PDL long ndarray of token IDs
+    # 2. Encode text into a 1-D PDL indx ndarray of token IDs
     my $text = 'PDL brings fast n-dimensional arrays to Perl.';
     my $ids  = $sp->encode($text);
     print "Token IDs ($ids->nelem tokens): $ids\n";
@@ -104,10 +104,92 @@ and decode token IDs back into text.
 See C<examples/quickstart.pl> in the distribution for a runnable version of this
 tutorial.
 
+=head1 METHODS
+
+=head2 new
+
+=for ref
+
+Create a tokenizer, and load a model if one is given.
+
+=for usage
+
+    my $sp = PDL::ML::Token::SentencePiece->new(model => $file);
+    my $sp = PDL::ML::Token::SentencePiece->new;
+
+Without C<model>, call L</load> before using the tokenizer. Dies if the model
+cannot be loaded.
+
+=head2 load
+
+=for ref
+
+Load a SentencePiece model file.
+
+=for usage
+
+    my $sp = PDL::ML::Token::SentencePiece->load($file);
+    $sp->load($file);
+
+Called on the class, it creates a new tokenizer. Returns the tokenizer. Dies if
+the file cannot be loaded.
+
+=head2 encode
+
+=for ref
+
+Encode text into an ndarray of token IDs.
+
+=for usage
+
+    my $ids = $sp->encode($text);
+    my $ids = $sp->encode($text, long);
+
+Returns a 1-D ndarray. The second argument is its L<PDL::Type>, C<indx> by
+default. An undefined C<$text> counts as empty. Text after a NUL character is
+ignored. The library gets the string's internal bytes, so call
+C<utf8::upgrade($text)> first if it can hold Latin-1 characters that Perl does
+not store as UTF-8. Dies if the library reports an error.
+
+=head2 decode
+
+=for ref
+
+Decode token IDs back into text.
+
+=for usage
+
+    my $text = $sp->decode($ids);
+    my $text = $sp->decode([ 5, 12, 7 ]);
+
+Takes an ndarray, which is flattened, or an arrayref. Any other argument counts
+as an empty list. Returns a character string. Dies if the library reports an
+error.
+
+=head2 piece_size
+
+=for ref
+
+Return the number of pieces in the model's vocabulary.
+
+=for usage
+
+    my $n = $sp->piece_size;
+
+=head2 vocab_size
+
+=for ref
+
+Return the vocabulary size. The same as C<piece_size>.
+
+=for usage
+
+    my $n = $sp->vocab_size;
+
 =head1 TYPES
 
-Returns 1-D integer token-ID ndarrays of type C<long> (32-bit signed integer)
-matching SentencePiece's native C<int> vocabulary IDs.
+Returns 1-D token-ID ndarrays of type C<indx>, or of the type passed to
+L</encode>. SentencePiece's own IDs are C<int>, so they also fit in C<long>.
 
 =head1 AUTHOR
 

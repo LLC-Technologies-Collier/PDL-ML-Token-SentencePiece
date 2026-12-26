@@ -2,6 +2,7 @@ use 5.010;
 use strict;
 use warnings;
 use ExtUtils::MakeMaker;
+use PDL::Core::Dev;
 use ExtUtils::CppGuess;
 
 sub _probe_sentencepiece {
@@ -59,3 +60,10 @@ WriteMakefile(
         },
     },
 );
+
+{
+    package MY;
+    sub postamble {
+        return PDL::Core::Dev->can('pdldoc_add') ? PDL::Core::Dev::pdldoc_add() : '';
+    }
+}
